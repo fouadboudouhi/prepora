@@ -34,6 +34,43 @@ export async function enablePush() {
   }
 }
 
+// The server ties a subscription to the sign-in it came with, and drops it when that sign-in ends. Each start with a
+// sign-in renews it, so reminders that were on stay on. Asks nothing: only with a permission given before.
+export async function refreshPush() {
+  if (!pushOn()) return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return;
+    await call('/v1/push/subscribe', {
+      method: 'POST',
+      body: JSON.stringify({ subscription: subscription.toJSON() }),
+    });
+  } catch {
+    // The next start tries again.
+  }
+}
+
+// Before signing out: this device gets no more reminders of the account, and the next sign-in starts with them off.
+// Never holds up the sign-out.
+export async function pushOff() {
+  try {
+    const registration = pushSupported() ? await navigator.serviceWorker.getRegistration() : null;
+    const subscription = await registration?.pushManager.getSubscription();
+    if (subscription)
+      await Promise.race([
+        call('/v1/push/unsubscribe', {
+          method: 'POST',
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        }),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+  } catch {
+    // Without a connection the server drops it when the sign-in ends.
+  }
+  write(STATE, null);
+}
+
 export async function setAlarms(set = [], cancel = []) {
   if (!pushOn() || (!set.length && !cancel.length)) return;
   await call('/v1/push/alarms', { method: 'POST', body: JSON.stringify({ set, cancel }) }).catch(() => {});

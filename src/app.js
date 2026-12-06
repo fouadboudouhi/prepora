@@ -7,7 +7,7 @@ import { photoActions, photoView, readDishPhoto, recheckDish } from './photoView
 import { saveFromForm, profileActions, profileView, showTargets } from './profileView.js';
 import { importRecipe, importRecipePhoto, recipeActions, recipesView } from './recipesView.js';
 import { icon } from './icons.js';
-import { pushOn } from './push.js';
+import { pushOff, pushOn, refreshPush } from './push.js';
 import { createInvite, getSession, refreshMe, register, signIn, signOut } from './session.js';
 import { shopActions, shopView } from './shopView.js';
 import { addStock, plannedOf, stockActions, stockView } from './stockView.js';
@@ -345,6 +345,7 @@ function start() {
   if (getSession()) {
     refreshAccount();
     startSync(redrawKeepingPlace);
+    refreshPush();
   }
 }
 
@@ -475,6 +476,7 @@ app.addEventListener('click', async (event) => {
   }
   if (event.target.closest('#signOut')) {
     await syncNow().catch(() => {});
+    await pushOff();
     await signOut();
     await clearAfterSignOut();
     showGate();
