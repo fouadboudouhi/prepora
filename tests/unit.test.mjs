@@ -1594,3 +1594,15 @@ test('"busy" from the server is not the same as being locked out', async () => {
     globalThis.fetch = real;
   }
 });
+
+test('signing out turns reminders off, so the next sign-in does not think they are on', async () => {
+  const { pushOff, pushOn } = await import('../src/push.js');
+  const { read, write } = await import('../src/store.js');
+  await withApp([{}], async () => {
+    write('push', { at: '2026-12-06T10:00:00.000Z' });
+    assert.ok(read('push', null));
+    await pushOff();
+    assert.equal(read('push', null), null);
+    assert.equal(pushOn(), false);
+  });
+});
